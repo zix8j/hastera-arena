@@ -1,0 +1,1004 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>حلبة هسترة 3D</title>
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100dvh; overflow: hidden;
+      background: #050811; color: #fff; font-family: system-ui, -apple-system, sans-serif;
+    }
+    .rotate-guard {
+      position: fixed; inset: 0; z-index: 9999;
+      background: radial-gradient(circle at center, #18233a, #070a12 75%);
+      display: none; flex-direction: column; align-items: center; justify-content: center;
+      gap: 14px; padding: 24px; text-align: center;
+    }
+    @media (orientation: portrait) {
+      .rotate-guard { display: flex; }
+      .app { display: none !important; }
+    }
+    .phone-icon {
+      width: 92px; height: 148px; border: 4px solid #facc15; border-radius: 18px;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 0 28px rgba(250, 204, 21, 0.25);
+      animation: tiltPhone 1.8s ease-in-out infinite;
+    }
+    .phone-icon::after { content: "↻"; font-size: 36px; color: #60a5fa; font-weight: 900; }
+    @keyframes tiltPhone {
+      0%, 25% { transform: rotate(0deg); }
+      65%, 90% { transform: rotate(-90deg); }
+      100% { transform: rotate(0deg); }
+    }
+    .rotate-title { font-size: 20px; font-weight: 900; color: #facc15; }
+    .rotate-sub { font-size: 13px; color: #cbd5e1; max-width: 280px; line-height: 1.6; }
+
+    .app { position: relative; width: 100%; height: 100dvh; padding: 8px; }
+    .stage {
+      position: relative; width: 100%; height: 100%; min-height: 0;
+      border-radius: 16px; overflow: hidden; border: 2px solid #37486b; background: #070b14;
+    }
+    #sceneMount { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+    #sceneMount canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; display: block; }
+
+    /* شريط الهيل العلوي المتوسط + الجولة بالنص */
+    .top-hud {
+      position: absolute; top: 8px; left: 50%; transform: translateX(-50%);
+      width: min(92%, 720px);
+      display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center;
+      background: rgba(10, 15, 28, 0.82); backdrop-filter: blur(8px);
+      border: 1px solid rgba(148, 163, 184, 0.35); border-radius: 12px;
+      padding: 5px 10px; z-index: 6; pointer-events: none;
+    }
+    .hp-box { display: flex; flex-direction: column; gap: 3px; }
+    .hp-head { display: flex; justify-content: space-between; align-items: center; font-size: 10px; font-weight: 900; }
+    .hp-bar-bg { height: 7px; border-radius: 999px; background: rgba(15, 23, 42, 0.9); overflow: hidden; border: 1px solid rgba(255,255,255,0.16); }
+    .hp-fill-p1 { height: 100%; width: 100%; background: linear-gradient(90deg, #2563eb, #60a5fa); transition: width .12s; }
+    .hp-fill-p2 { height: 100%; width: 100%; background: linear-gradient(90deg, #f87171, #dc2626); transition: width .12s; }
+    .round-center { text-align: center; font-size: 11px; font-weight: 900; color: #facc15; line-height: 1.2; padding: 0 6px; }
+
+    .king-badge {
+      display: inline-block; background: linear-gradient(180deg, #fde047, #ca8a04);
+      color: #181202; font-size: 9px; font-weight: 900; padding: 1px 5px;
+      border-radius: 5px; margin-right: 4px; letter-spacing: .5px;
+    }
+
+    .crosshair {
+      position: absolute; left: 50%; top: 50%; width: 18px; height: 18px;
+      transform: translate(-50%, -50%); pointer-events: none; z-index: 6; display: none;
+    }
+    .crosshair::before, .crosshair::after {
+      content: ""; position: absolute; background: rgba(250, 204, 21, 0.9);
+    }
+    .crosshair::before { left: 8px; top: 0; width: 2px; height: 18px; }
+    .crosshair::after { top: 8px; left: 0; height: 2px; width: 18px; }
+    .crosshair.show { display: block; }
+
+    .fx-banner {
+      position: absolute; top: 56px; left: 50%; transform: translateX(-50%);
+      background: rgba(10,14,24,.92); border: 1px solid rgba(250,204,21,.7); color: #facc15;
+      padding: 4px 14px; border-radius: 999px; font-size: 12px; font-weight: 900;
+      pointer-events: none; opacity: 0; transition: opacity .2s; z-index: 7;
+    }
+    .fx-banner.show { opacity: 1; }
+
+    .round-banner {
+      position: absolute; inset: 0; background: rgba(7, 10, 18, 0.78);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 6px; z-index: 9; pointer-events: none;
+    }
+    .round-main { font-size: 34px; font-weight: 900; color: #facc15; }
+    .round-main.win { color: #4ade80; }
+    .round-main.lose { color: #f87171; }
+    .round-sub { font-size: 16px; font-weight: 800; color: #f8fafc; }
+
+    .err-box {
+      position: absolute; inset: 12px; background: rgba(18, 24, 38, 0.96);
+      border: 1px solid #ef4444; border-radius: 12px; padding: 14px; font-size: 12px;
+      color: #fecaca; z-index: 20; display: none; text-align: center;
+    }
+    .overlay {
+      position: absolute; inset: 0;
+      background: radial-gradient(circle at top, rgba(24,34,56,.97), rgba(7,10,18,.99));
+      display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+      overflow-y: auto; padding: 10px 14px; gap: 7px; z-index: 10;
+    }
+    .hidden { display: none !important; }
+    .room-box {
+      width: 100%; max-width: 780px;
+      background: rgba(15, 23, 42, 0.92); border: 1px solid #38496d;
+      border-radius: 12px; padding: 7px 10px;
+      display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center;
+    }
+    .room-code-input {
+      width: 96px; text-align: center; letter-spacing: 6px; font-weight: 900; font-size: 14px;
+      background: #090d16; color: #facc15; border: 1px solid #facc15; border-radius: 8px; padding: 5px 8px;
+    }
+    .room-status { font-size: 11px; color: #93c5fd; font-weight: 800; }
+
+    .lobby-grid {
+      width: 100%; max-width: 780px; display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;
+    }
+    .slot {
+      background: rgba(23, 31, 49, 0.95); border: 1px solid #38496d;
+      border-radius: 14px; padding: 7px 10px; text-align: center;
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .slot.locked-slot { opacity: 0.72; border-color: #facc15; }
+    .avatar {
+      width: 44px; height: 44px; border-radius: 50%; object-fit: cover;
+      border: 3px solid #60a5fa; margin: 0 auto; display: block; background: #0d121d;
+    }
+    .avatar.enemy { border-color: #f87171; }
+    .avatar.gold { border-color: #facc15; box-shadow: 0 0 12px rgba(250,204,21,.5); }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+    .name { font-size: 12px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .meta { font-size: 10px; color: #cbd5e1; }
+    .options { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+
+    button {
+      background: #25324c; color: #fff; border: 1px solid rgba(255,255,255,.12);
+      border-radius: 9px; padding: 5px 9px; font-size: 11px; font-weight: 800; cursor: pointer;
+    }
+    button:disabled { opacity: 0.35; cursor: not-allowed; }
+    button.active { outline: 2px solid #facc15; background: #374b73; }
+    button.primary { background: linear-gradient(180deg, #22c55e, #16a34a); color: #07130c; padding: 7px 18px; font-size: 12px; }
+    button.warn { background: linear-gradient(180deg, #fbbf24, #d97706); color: #191002; }
+
+    .joy-base {
+      position: absolute; left: 42px; bottom: 14px;
+      width: 112px; height: 112px; border-radius: 50%;
+      background: radial-gradient(circle, rgba(148,163,184,.18), rgba(148,163,184,.08));
+      backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+      border: 1.5px solid rgba(255,255,255,.35);
+      z-index: 6; touch-action: none; direction: ltr;
+    }
+    .joy-knob {
+      position: absolute; left: 50%; top: 50%;
+      width: 46px; height: 46px; border-radius: 50%;
+      transform: translate(-50%, -50%);
+      background: rgba(203, 213, 225, 0.45);
+      border: 1.5px solid rgba(255,255,255,0.75);
+      pointer-events: none;
+    }
+
+    .pad-right {
+      position: absolute; right: 42px; bottom: 14px; display: flex;
+      gap: 6px; align-items: center; z-index: 6; touch-action: none;
+    }
+    .mirror-btn {
+      height: 50px; min-width: 56px; border-radius: 14px; font-size: 12px; font-weight: 900;
+      background: rgba(203, 213, 225, 0.22);
+      backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      color: #ffffff; mix-blend-mode: difference;
+    }
+    .mirror-btn.cam { min-width: 44px; }
+  </style>
+</head>
+<body>
+  <div class="rotate-guard" aria-live="polite">
+    <div class="phone-icon"></div>
+    <div class="rotate-title">ميل الجوال وحطه على عرض</div>
+    <div class="rotate-sub">اللعبة لا تعمل على الوضع الطولي. اقلب جهازك بالعرض وسيبدأ اللعب تلقائياً.</div>
+  </div>
+
+  <div class="app">
+    <div class="stage" id="stageBox">
+      <div class="top-hud">
+        <div class="hp-box">
+          <div class="hp-head">
+            <span id="p2NameHud">الخصم</span>
+            <span id="p2HpText">140</span>
+          </div>
+          <div class="hp-bar-bg"><div id="p2Bar" class="hp-fill-p2"></div></div>
+        </div>
+
+        <div class="round-center">
+          <div id="roundHud">جولة 1 / 5</div>
+          <div id="scoreHud">0 - 0</div>
+        </div>
+
+        <div class="hp-box">
+          <div class="hp-head">
+            <span id="p1NameHud">أنت</span>
+            <span id="p1HpText">280</span>
+          </div>
+          <div class="hp-bar-bg"><div id="p1Bar" class="hp-fill-p1"></div></div>
+        </div>
+      </div>
+
+      <div id="crosshair" class="crosshair"></div>
+      <div id="fxBanner" class="fx-banner"></div>
+      <div id="roundBanner" class="round-banner hidden">
+        <div id="roundMain" class="round-main"></div>
+        <div id="roundSub" class="round-sub"></div>
+      </div>
+      <div id="sceneMount"></div>
+      <div id="errBox" class="err-box"></div>
+
+      <div id="joyBase" class="joy-base" aria-label="قير تحكم 360">
+        <div id="joyKnob" class="joy-knob"></div>
+      </div>
+
+      <div class="pad-right">
+        <button id="camBtn" class="mirror-btn cam">📷</button>
+        <button id="sprintBtn" class="mirror-btn">ركض</button>
+        <button id="blockBtn" class="mirror-btn">صد</button>
+        <button id="punchBtn" class="mirror-btn">لكمة</button>
+        <button id="pushBtn" class="mirror-btn">دفعة</button>
+      </div>
+
+      <div id="lobby" class="overlay">
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; justify-content:center;">
+          <h3 style="margin:0; color:#facc15;">حلبة هسترة 3D</h3>
+          <button id="connOfflineBtn" class="active">أوفلاين</button>
+          <button id="connOnlineBtn">أونلاين (غرفة 4 أرقام)</button>
+          <button id="soundToggle">🔊 الصوت: شغال</button>
+          <button id="resetStyleBtn">إعادة اللبس الأصلي</button>
+        </div>
+
+        <div id="offlineBar" class="room-box">
+          <button id="modeBotBtn" class="warn active">ضد البوت</button>
+          <button id="modeLocalBtn">ضد صديق (نفس الجهاز)</button>
+        </div>
+
+        <div id="onlineBar" class="room-box hidden">
+          <button id="createRoomBtn" class="primary">إنشاء غرفة</button>
+          <input id="roomCodeInput" class="room-code-input" maxlength="4" inputmode="numeric" placeholder="0000" />
+          <button id="joinRoomBtn" class="warn">دخول الغرفة</button>
+          <span id="roomStatus" class="room-status">أدخل رمز من 4 أرقام أو أنشئ غرفة</span>
+        </div>
+
+        <div class="lobby-grid">
+          <div id="p1Slot" class="slot">
+            <div style="color:#60a5fa; font-size:11px; font-weight:800;">شخصيتك (خانة مستقلة)</div>
+            <img id="p1Img" class="avatar" alt="" />
+            <div class="row">
+              <button id="p1Prev">◀</button>
+              <span id="p1Name" class="name">—</span>
+              <button id="p1Next">▶</button>
+            </div>
+            <div id="p1Meta" class="meta">—</div>
+            <div class="row">
+              <button id="p1OutfitPrev">◀</button>
+              <span id="p1OutfitLabel" class="meta">طقم</span>
+              <button id="p1OutfitNext">▶</button>
+            </div>
+            <div class="row">
+              <button id="p1HatPrev">◀</button>
+              <span id="p1HatLabel" class="meta">قبوع</span>
+              <button id="p1HatNext">▶</button>
+            </div>
+          </div>
+
+          <div id="p2Slot" class="slot">
+            <div style="color:#f87171; font-size:11px; font-weight:800;">الخصم</div>
+            <img id="p2Img" class="avatar enemy" alt="" />
+            <div class="row">
+              <button id="p2Prev">◀</button>
+              <span id="p2Name" class="name">—</span>
+              <button id="p2Next">▶</button>
+            </div>
+            <div id="p2Meta" class="meta">—</div>
+            <div class="row">
+              <button id="p2OutfitPrev">◀</button>
+              <span id="p2OutfitLabel" class="meta">طقم</span>
+              <button id="p2OutfitNext">▶</button>
+            </div>
+            <div class="row">
+              <button id="p2HatPrev">◀</button>
+              <span id="p2HatLabel" class="meta">قبوع</span>
+              <button id="p2HatNext">▶</button>
+            </div>
+          </div>
+        </div>
+        <div class="options">
+          <button id="r5Btn" class="active">5 جولات</button>
+          <button id="r10Btn">10 جولات</button>
+          <button id="startBtn" class="primary">ابدأ النزال</button>
+        </div>
+      </div>
+
+      <div id="endOverlay" class="overlay hidden">
+        <h2 id="endTitle" style="margin:0; color:#facc15;"></h2>
+        <div id="endSub" class="meta" style="font-size:13px;"></div>
+        <div class="options">
+          <button id="rematchBtn" class="primary">إعادة النزال</button>
+          <button id="toLobbyBtn">العودة للوبي</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script>
+    const ONLINE_WS_URL = "";
+    const errBox = document.getElementById("errBox");
+    const showErr = msg => { errBox.style.display = "block"; errBox.textContent = msg; };
+
+    if (!window.THREE) {
+      showErr("تعذر تحميل Three.js");
+    } else {
+      try {
+        const OUTFITS_10 = [
+          { name: "1- هسترة ذهبي",  outfit: 0xfacc15, trim: 0x111827 },
+          { name: "2- أزرق ملكي",   outfit: 0x2563eb, trim: 0xf8fafc },
+          { name: "3- أحمر ناري",   outfit: 0xdc2626, trim: 0xfef08a },
+          { name: "4- أخضر زمردي",  outfit: 0x16a34a, trim: 0xffffff },
+          { name: "5- بنفسجي ليل",  outfit: 0x9333ea, trim: 0xfde047 },
+          { name: "6- سماوي حلبة",  outfit: 0x0891b2, trim: 0xf8fafc },
+          { name: "7- برتقالي جريء", outfit: 0xea580c, trim: 0x1e293b },
+          { name: "8- وردي ستايل",  outfit: 0xdb2777, trim: 0xffffff },
+          { name: "9- تيل كلاسيك",  outfit: 0x0d9488, trim: 0xfef08a },
+          { name: "10- أسود فخم",   outfit: 0x1f2937, trim: 0xfacc15 }
+        ];
+        const HATS = ["بدون قبعة", "كاب رياضي", "شماغ/شال", "عمامة", "نظارة/قناع"];
+
+        const ROSTER = [
+          { name: "ماجد برجس",    src: "fighters/majed-burjas.png",      hp: 280, dmg: 1.5,  outfitIdx: 0, hatIdx: 0, skin: 0x9f6b47, isMain: true },
+          { name: "عبدالعزيز محمد", src: "fighters/abdulaziz-mohammed.png", hp: 140, dmg: 0.75, outfitIdx: 1, hatIdx: 1, skin: 0x93613f },
+          { name: "محمد كايد",      src: "fighters/mohammed-kayed.png",    hp: 140, dmg: 0.75, outfitIdx: 2, hatIdx: 2, skin: 0x9c6844 },
+          { name: "سعود زايد",      src: "fighters/saud-zayed.png",        hp: 140, dmg: 0.75, outfitIdx: 3, hatIdx: 3, skin: 0x855537 },
+          { name: "عبدالله ملبس",   src: "fighters/abdullah-mulbis.png",   hp: 140, dmg: 0.75, outfitIdx: 4, hatIdx: 4, skin: 0xa26e4a },
+          { name: "عبدالعزيز فواز", src: "fighters/abdulaziz-fawaz.png",   hp: 140, dmg: 0.75, outfitIdx: 5, hatIdx: 1, skin: 0x8d5b3b },
+          { name: "فارس محمد",     src: "fighters/fares-mohammed.png",    hp: 140, dmg: 0.75, outfitIdx: 6, hatIdx: 2, skin: 0x976340 },
+          { name: "عبدالرحمن حمد",  src: "fighters/abdulrahman-hamad.png", hp: 140, dmg: 0.75, outfitIdx: 7, hatIdx: 0, skin: 0x7e4f33 },
+          { name: "بندر حماد",      src: "fighters/bandar-hammad.png",     hp: 140, dmg: 0.75, outfitIdx: 8, hatIdx: 3, skin: 0x94613e },
+          { name: "عبدالكريم حاكم",  src: "fighters/abdulkarim-hakem.png",  hp: 140, dmg: 0.75, outfitIdx: 9, hatIdx: 4, skin: 0x865638 },
+          { name: "مازن حمد",      src: "fighters/mazen-hamad.png",       hp: 140, dmg: 0.75, outfitIdx: 3, hatIdx: 1, skin: 0x9a6642 },
+          { name: "خالد ثامر",      src: "fighters/khaled-thamer.png",     hp: 140, dmg: 0.75, outfitIdx: 0, hatIdx: 2, skin: 0x8a5939 }
+        ];
+
+        const customOutfit = ROSTER.map(r => r.outfitIdx);
+        const customHat = ROSTER.map(r => r.hatIdx);
+
+        const clientId = "p_" + Math.random().toString(36).slice(2, 8);
+        let connMode = "offline", offlineTarget = "bot";
+        let roomCode = "", isHost = false, peerConnected = false;
+        let bc = null, ws = null, remoteState = null, lockedByPeerIdx = null;
+
+        function setRoomStatus(msg) { document.getElementById("roomStatus").textContent = msg; }
+        function sendRoomMsg(payload) {
+          if (!roomCode) return;
+          const envelope = JSON.stringify({ room: roomCode, sender: clientId, ...payload });
+          if (bc) bc.postMessage(envelope);
+          if (ws && ws.readyState === WebSocket.OPEN) ws.send(envelope);
+        }
+        function connectRoomChannel(code, hostFlag) {
+          roomCode = code; isHost = hostFlag; peerConnected = false; lockedByPeerIdx = null;
+          if (bc) bc.close();
+          if ("BroadcastChannel" in window) {
+            bc = new BroadcastChannel("hastera_room_" + code);
+            bc.onmessage = ev => handleRoomEnvelope(ev.data);
+          }
+          if (ONLINE_WS_URL) {
+            if (ws) ws.close();
+            ws = new WebSocket(ONLINE_WS_URL);
+            ws.onopen = () => sendRoomMsg({ type: "pick", idx: p1Idx, outfit: customOutfit[p1Idx], hat: customHat[p1Idx] });
+            ws.onmessage = ev => handleRoomEnvelope(ev.data);
+          }
+          sendRoomMsg({ type: "pick", idx: p1Idx, outfit: customOutfit[p1Idx], hat: customHat[p1Idx] });
+          setRoomStatus(isHost ? `غرفة ${code} جاهزة — شارك الرمز مع خويك` : `تم الانضمام للغرفة ${code}`);
+          syncLobby();
+        }
+        function handleRoomEnvelope(raw) {
+          try {
+            const msg = typeof raw === "string" ? JSON.parse(raw) : raw;
+            if (!msg || msg.room !== roomCode || msg.sender === clientId) return;
+            if (msg.type === "pick") {
+              peerConnected = true; lockedByPeerIdx = msg.idx; p2Idx = msg.idx;
+              customOutfit[p2Idx] = msg.outfit; customHat[p2Idx] = msg.hat;
+              if (p1Idx === lockedByPeerIdx) {
+                p1Idx = (p1Idx + 1) % ROSTER.length;
+                if (p1Idx === lockedByPeerIdx) p1Idx = (p1Idx + 1) % ROSTER.length;
+                sendRoomMsg({ type: "pick", idx: p1Idx, outfit: customOutfit[p1Idx], hat: customHat[p1Idx] });
+              }
+              setRoomStatus(`غرفة ${roomCode} — خويك متصل ✅ (شخصيته مقفلة)`);
+              syncLobby();
+            } else if (msg.type === "state") remoteState = msg.state;
+            else if (msg.type === "start") { totalRounds = msg.totalRounds || 5; startMatch(true); }
+          } catch (_) {}
+        }
+
+        let soundEnabled = true, audioCtx = null, noiseBuffer = null;
+        function ensureAudio() {
+          if (!soundEnabled) return null;
+          if (!audioCtx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) audioCtx = new AC(); }
+          if (audioCtx && audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+          if (audioCtx && !noiseBuffer) {
+            const len = audioCtx.sampleRate * 0.35;
+            noiseBuffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+            const data = noiseBuffer.getChannelData(0);
+            for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+          }
+          return audioCtx;
+        }
+        function playSfx(type) {
+          const ctx = ensureAudio(); if (!ctx) return;
+          const now = ctx.currentTime;
+          if (type === "punch" || type === "push" || type === "hurt" || type === "block") {
+            const noise = ctx.createBufferSource(); noise.buffer = noiseBuffer;
+            const filter = ctx.createBiquadFilter(), gain = ctx.createGain();
+            if (type === "punch") { filter.type = "bandpass"; filter.frequency.setValueAtTime(950, now); gain.gain.setValueAtTime(0.32, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11); }
+            else if (type === "push") { filter.type = "lowpass"; filter.frequency.setValueAtTime(420, now); gain.gain.setValueAtTime(0.4, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24); }
+            else if (type === "block") { filter.type = "highpass"; filter.frequency.setValueAtTime(1600, now); gain.gain.setValueAtTime(0.26, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09); }
+            else { filter.type = "lowpass"; filter.frequency.setValueAtTime(580, now); gain.gain.setValueAtTime(0.35, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2); }
+            noise.connect(filter).connect(gain).connect(ctx.destination); noise.start(now); noise.stop(now + 0.26);
+          } else if (type === "bell") {
+            const osc = ctx.createOscillator(), gain = ctx.createGain();
+            osc.type = "sine"; osc.frequency.setValueAtTime(840, now);
+            gain.gain.setValueAtTime(0.18, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+            osc.connect(gain).connect(ctx.destination); osc.start(now); osc.stop(now + 0.56);
+          }
+        }
+
+        function showBanner(text) {
+          const el = document.getElementById("fxBanner");
+          el.textContent = text; el.classList.add("show");
+          clearTimeout(showBanner._t); showBanner._t = setTimeout(() => el.classList.remove("show"), 1200);
+        }
+        function showRoundResult(mainText, subText, toneClass, onDone) {
+          const banner = document.getElementById("roundBanner");
+          document.getElementById("roundMain").textContent = mainText;
+          document.getElementById("roundMain").className = `round-main ${toneClass || ""}`;
+          document.getElementById("roundSub").textContent = subText || "";
+          banner.classList.remove("hidden");
+          clearTimeout(showRoundResult._t); showRoundResult._t = setTimeout(() => { banner.classList.add("hidden"); if (onDone) onDone(); }, 3000);
+        }
+
+        function createSkinBumpTexture() {
+          const c = document.createElement("canvas"); c.width = 256; c.height = 256;
+          const g = c.getContext("2d"); g.fillStyle = "#808080"; g.fillRect(0, 0, 256, 256);
+          for (let i = 0; i < 1800; i++) { const v = 110 + Math.floor(Math.random() * 45); g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(Math.random() * 256, Math.random() * 256, 2, 2); }
+          return new THREE.CanvasTexture(c);
+        }
+        const skinBump = createSkinBumpTexture();
+
+        function makeFaceCanvasTexture(src, skinHex) {
+          const c = document.createElement("canvas"); c.width = 256; c.height = 256;
+          const g = c.getContext("2d");
+          const tex = new THREE.CanvasTexture(c);
+          const skinCss = "#" + skinHex.toString(16).padStart(6, "0");
+          g.fillStyle = skinCss; g.fillRect(0, 0, 256, 256);
+          const img = new Image(); img.crossOrigin = "anonymous";
+          img.onload = () => {
+            g.clearRect(0, 0, 256, 256);
+            g.save();
+            g.beginPath(); g.ellipse(128, 130, 108, 122, 0, 0, Math.PI * 2); g.clip();
+            g.drawImage(img, 8, 2, 240, 252);
+            const grad = g.createRadialGradient(128, 130, 74, 128, 130, 126);
+            grad.addColorStop(0, "rgba(0,0,0,0)");
+            grad.addColorStop(1, skinCss);
+            g.fillStyle = grad; g.fillRect(0, 0, 256, 256);
+            g.restore();
+            tex.needsUpdate = true;
+          };
+          img.src = src;
+          return tex;
+        }
+
+        function createMatTexture() {
+          const c = document.createElement("canvas"); c.width = 1024; c.height = 1024;
+          const g = c.getContext("2d");
+          g.fillStyle = "#dbe2ea"; g.fillRect(0, 0, 1024, 1024);
+          g.strokeStyle = "#b91c1c"; g.lineWidth = 26; g.strokeRect(48, 48, 928, 928);
+          g.strokeStyle = "#eab308"; g.lineWidth = 10; g.strokeRect(86, 86, 852, 852);
+          g.save(); g.translate(512, 512);
+          g.fillStyle = "rgba(15, 23, 42, 0.16)"; g.fillRect(-310, -135, 620, 270);
+          g.fillStyle = "rgba(15, 23, 42, 0.55)"; g.font = "900 120px system-ui, sans-serif";
+          g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("هسترة", 0, -24);
+          g.fillStyle = "rgba(185, 28, 28, 0.72)"; g.font = "900 42px system-ui, sans-serif";
+          g.fillText("BRAND", 0, 68); g.restore();
+          return new THREE.CanvasTexture(c);
+        }
+        function createBoardTexture() {
+          const c = document.createElement("canvas"); c.width = 1024; c.height = 180;
+          const g = c.getContext("2d");
+          const grad = g.createLinearGradient(0, 0, 1024, 0);
+          grad.addColorStop(0, "#090d16"); grad.addColorStop(0.5, "#1e293b"); grad.addColorStop(1, "#090d16");
+          g.fillStyle = grad; g.fillRect(0, 0, 1024, 180);
+          g.strokeStyle = "#facc15"; g.lineWidth = 8; g.strokeRect(8, 8, 1008, 164);
+          g.fillStyle = "#facc15"; g.font = "900 72px system-ui, sans-serif";
+          g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("حلبة هسترة • ARENA", 512, 92);
+          return new THREE.CanvasTexture(c);
+        }
+        function createLabelSprite(text, tagText, accentHex) {
+          const c = document.createElement("canvas"); c.width = 512; c.height = 140;
+          const g = c.getContext("2d");
+          g.fillStyle = "rgba(8, 12, 24, 0.88)"; g.fillRect(46, 22, 420, 74);
+          g.strokeStyle = accentHex; g.lineWidth = 6; g.strokeRect(46, 22, 420, 74);
+          if (tagText) { g.fillStyle = accentHex; g.font = "900 24px system-ui, sans-serif"; g.textAlign = "center"; g.fillText(tagText, 256, 124); }
+          g.fillStyle = "#ffffff"; g.font = "900 36px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(text, 256, 60);
+          const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true }));
+          sp.scale.set(2.9, 0.8, 1); return sp;
+        }
+
+        const stageBox = document.getElementById("stageBox"), mount = document.getElementById("sceneMount");
+        const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.08;
+        mount.appendChild(renderer.domElement);
+
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x0b1222); scene.fog = new THREE.FogExp2(0x0b1222, 0.014);
+
+        const camera = new THREE.PerspectiveCamera(64, 16 / 9, 0.08, 200);
+        let camMode = 0;
+        let lookYaw = Math.PI / 2, lookPitch = 0;
+
+        const fpsHands = new THREE.Group();
+        const fpsSkinMat = new THREE.MeshStandardMaterial({ color: 0x9f6b47, roughness: 0.65 });
+        const fpsHandL = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 12), fpsSkinMat);
+        const fpsHandR = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 12), fpsSkinMat);
+        fpsHandL.position.set(-0.28, -0.24, -0.58); fpsHandR.position.set(0.28, -0.24, -0.58);
+        fpsHands.add(fpsHandL, fpsHandR); camera.add(fpsHands); scene.add(camera);
+
+        scene.add(new THREE.HemisphereLight(0xffedd5, 0x1e293b, 1.15));
+        const keyLight = new THREE.DirectionalLight(0xfff1dc, 1.3);
+        keyLight.position.set(10, 22, 13); keyLight.castShadow = true; keyLight.shadow.mapSize.set(1024, 1024);
+        scene.add(keyLight);
+
+        const RING_HALF = 5.1;
+        const floor = new THREE.Mesh(new THREE.PlaneGeometry(90, 90), new THREE.MeshStandardMaterial({ color: 0x131d33, roughness: 0.85 }));
+        floor.rotation.x = -Math.PI / 2; floor.position.y = -0.9; floor.receiveShadow = true; scene.add(floor);
+        const board = new THREE.Mesh(new THREE.PlaneGeometry(18, 2.8), new THREE.MeshBasicMaterial({ map: createBoardTexture() }));
+        board.position.set(0, 5.2, -12.5); scene.add(board);
+
+        const crowdGroup = new THREE.Group();
+        const crowdColors = [0xf8fafc, 0xfacc15, 0x60a5fa, 0xf87171, 0x4ade80, 0xc084fc, 0xfb923c];
+        const addCrowdRow = (count, getPos, row) => {
+          for (let i = 0; i < count; i++) {
+            const c = crowdColors[(i * 3 + row * 5) % crowdColors.length];
+            const g = new THREE.Group();
+            const body = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 0.95, 8), new THREE.MeshStandardMaterial({ color: c, roughness: 0.7 }));
+            body.position.y = 0.45; g.add(body);
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 10), new THREE.MeshStandardMaterial({ color: 0x93613f, roughness: 0.75 }));
+            head.position.y = 1.12; g.add(head);
+            const pos = getPos(i); g.position.set(pos.x, pos.y, pos.z);
+            g.userData = { baseY: pos.y, phase: i * 0.55 + row }; crowdGroup.add(g);
+          }
+        };
+        for (let r = 0; r < 3; r++) {
+          addCrowdRow(19, i => ({ x: (i - 9) * 1.15, y: 0.3 + r * 1.35, z: -8.6 - r * 1.25 }), r);
+          addCrowdRow(11, i => ({ x: -9.0 - r * 1.25, y: 0.3 + r * 1.35, z: (i - 5) * 1.35 }), r + 3);
+          addCrowdRow(11, i => ({ x: 9.0 + r * 1.25, y: 0.3 + r * 1.35, z: (i - 5) * 1.35 }), r + 6);
+        }
+        scene.add(crowdGroup);
+
+        [[-8.8, -8.8], [8.8, -8.8], [-8.8, 8.8], [8.8, 8.8]].forEach(([x, z]) => {
+          const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.32, 6.2, 10), new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.6, roughness: 0.4 }));
+          tower.position.set(x, 2.1, z); scene.add(tower);
+          const lamp = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.55, 0.45), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+          lamp.position.set(x, 5.2, z); lamp.lookAt(0, 0, 0); scene.add(lamp);
+        });
+
+        const apron = new THREE.Mesh(new THREE.BoxGeometry(RING_HALF * 2 + 0.7, 0.85, RING_HALF * 2 + 0.7), new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.65 }));
+        apron.position.y = -0.45; apron.receiveShadow = true; scene.add(apron);
+        const mat = new THREE.Mesh(new THREE.BoxGeometry(RING_HALF * 2, 0.2, RING_HALF * 2), new THREE.MeshStandardMaterial({ map: createMatTexture(), roughness: 0.55 }));
+        mat.position.y = 0.05; mat.receiveShadow = true; scene.add(mat);
+
+        const postMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, metalness: 0.35, roughness: 0.45 });
+        [[-RING_HALF, -RING_HALF], [RING_HALF, -RING_HALF], [-RING_HALF, RING_HALF], [RING_HALF, RING_HALF]].forEach(([x, z]) => {
+          const p = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.2, 2.1, 12), postMat);
+          p.position.set(x, 1.05, z); p.castShadow = true; scene.add(p);
+        });
+        [0.68, 1.25, 1.85].forEach((h, i) => {
+          const rMat = new THREE.MeshStandardMaterial({ color: i === 1 ? 0xdc2626 : 0xf8fafc, metalness: 0.4, roughness: 0.35 });
+          const r1 = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, RING_HALF * 2, 8), rMat); r1.rotation.z = Math.PI / 2; r1.position.set(0, h, -RING_HALF); scene.add(r1);
+          const r2 = r1.clone(); r2.position.z = RING_HALF; scene.add(r2);
+          const r3 = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, RING_HALF * 2, 8), rMat); r3.rotation.x = Math.PI / 2; r3.position.set(-RING_HALF, h, 0); scene.add(r3);
+          const r4 = r3.clone(); r4.position.x = RING_HALF; scene.add(r4);
+        });
+
+        const faceTextures = ROSTER.map(c => makeFaceCanvasTexture(c.src, c.skin));
+
+        function buildRoyalCrown() {
+          const g = new THREE.Group();
+          const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.85, roughness: 0.2 });
+          const base = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.25, 0.14, 16), goldMat); base.position.y = 2.66; g.add(base);
+          for (let i = 0; i < 6; i++) {
+            const a = (i / 6) * Math.PI * 2;
+            const spire = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.25, 8), goldMat); spire.position.set(Math.cos(a) * 0.23, 2.84, Math.sin(a) * 0.23); g.add(spire);
+          }
+          return g;
+        }
+        function buildHatMesh(cfg, hatIdx, trimColor) {
+          if (cfg.isMain) return buildRoyalCrown();
+          const g = new THREE.Group(), trimMat = new THREE.MeshStandardMaterial({ color: trimColor, roughness: 0.5 });
+          if (hatIdx === 1) { const dome = new THREE.Mesh(new THREE.SphereGeometry(0.28, 14, 12, 0, Math.PI * 2, 0, Math.PI / 2), trimMat); dome.position.y = 2.48; g.add(dome); }
+          else if (hatIdx === 2) { const shawl = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.49, 0.14, 14), new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.75 })); shawl.position.y = 1.96; g.add(shawl); }
+          else if (hatIdx === 3) { const turb = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.09, 12, 20), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.7 })); turb.rotation.x = Math.PI / 2; turb.position.y = 2.58; g.add(turb); }
+          else if (hatIdx === 4) { const visor = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.1, 0.12), new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.7, roughness: 0.2 })); visor.position.set(0, 2.31, 0.26); g.add(visor); }
+          return g;
+        }
+
+        function createFighterRig(cfg, faceTex, outfitIdx, hatIdx, isPlayer1) {
+          const st = OUTFITS_10[outfitIdx % OUTFITS_10.length];
+          const root = new THREE.Group(); root.scale.setScalar(cfg.isMain ? 1.06 : 1.0);
+          const outfitMat = new THREE.MeshStandardMaterial({ color: st.outfit, roughness: 0.62, metalness: 0.06 });
+          const whiteShortsMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.68 });
+          const trimMat = new THREE.MeshStandardMaterial({ color: st.trim, roughness: 0.5, metalness: 0.15 });
+          const skinMat = new THREE.MeshStandardMaterial({ color: cfg.skin, bumpMap: skinBump, bumpScale: 0.014, roughness: 0.75 });
+
+          const ringRing = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.78, 28), new THREE.MeshBasicMaterial({ color: isPlayer1 ? 0x38bdf8 : 0xf87171, side: THREE.DoubleSide }));
+          ringRing.rotation.x = -Math.PI / 2; ringRing.position.y = 0.04; root.add(ringRing);
+
+          const bodyGroup = new THREE.Group(); root.add(bodyGroup);
+
+          // تانك توب رياضي متناسق
+          const tankTorso = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.27, 0.64, 16), outfitMat);
+          tankTorso.scale.set(1.16, 1, 0.62); tankTorso.position.y = 1.56; tankTorso.castShadow = true; bodyGroup.add(tankTorso);
+          const strapL = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.22, 0.22), outfitMat); strapL.position.set(-0.22, 1.88, 0); bodyGroup.add(strapL);
+          const strapR = strapL.clone(); strapR.position.x = 0.22; bodyGroup.add(strapR);
+
+          // سروال قصير أبيض مثل الصورة المرجعية
+          const shorts = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.34, 0.32, 16), whiteShortsMat);
+          shorts.scale.set(1.12, 1, 0.72); shorts.position.y = 1.07; shorts.castShadow = true; bodyGroup.add(shorts);
+          const waistBand = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.08, 16), trimMat);
+          waistBand.scale.set(1.12, 1, 0.73); waistBand.position.y = 1.22; bodyGroup.add(waistBand);
+
+          // رقبة ورأس متناسق مع وجه واضح ومستقر
+          const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.115, 0.18, 12), skinMat); neck.position.y = 1.96; bodyGroup.add(neck);
+          const headGroup = new THREE.Group(); bodyGroup.add(headGroup);
+          const head = new THREE.Mesh(new THREE.SphereGeometry(0.26, 24, 24), skinMat);
+          head.scale.set(0.88, 1.15, 0.94); head.position.y = 2.26; head.castShadow = true; headGroup.add(head);
+
+          const facePlane = new THREE.Mesh(
+            new THREE.PlaneGeometry(0.44, 0.52),
+            new THREE.MeshBasicMaterial({ map: faceTex, transparent: true, alphaTest: 0.08, side: THREE.DoubleSide })
+          );
+          facePlane.position.set(0, 2.26, 0.255);
+          headGroup.add(facePlane);
+          headGroup.add(buildHatMesh(cfg, hatIdx, st.trim));
+
+          // أذرع طويلة ونحيفة
+          const makeArm = (x) => {
+            const p = new THREE.Group(); p.position.set(x, 1.82, 0);
+            const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.115, 12, 12), skinMat); p.add(shoulder);
+            const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.076, 0.42, 12), skinMat); upper.position.y = -0.22; upper.castShadow = true; p.add(upper);
+            const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.074, 0.06, 0.42, 12), skinMat); fore.position.y = -0.62; fore.castShadow = true; p.add(fore);
+            const hand = new THREE.Mesh(new THREE.SphereGeometry(0.072, 12, 12), skinMat); hand.scale.set(0.85, 1.25, 0.9); hand.position.y = -0.86; p.add(hand);
+            bodyGroup.add(p); return p;
+          };
+          const armL = makeArm(-0.48), armR = makeArm(0.48);
+
+          // أرجل طويلة ونحيفة وأقدام
+          const makeLeg = (x) => {
+            const p = new THREE.Group(); p.position.set(x, 0.96, 0);
+            const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.086, 0.48, 12), skinMat); thigh.position.y = -0.24; thigh.castShadow = true; p.add(thigh);
+            const calf = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.064, 0.46, 12), skinMat); calf.position.y = -0.68; calf.castShadow = true; p.add(calf);
+            const foot = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.075, 0.26), skinMat); foot.position.set(0, -0.91, 0.06); p.add(foot);
+            bodyGroup.add(p); return p;
+          };
+          const legL = makeLeg(-0.17), legR = makeLeg(0.17);
+
+          const label = createLabelSprite(cfg.name, isPlayer1 ? "أنت ▼" : "الخصم", isPlayer1 ? "#38bdf8" : "#f87171");
+          label.position.set(0, cfg.isMain ? 3.38 : 3.05, 0); root.add(label);
+          const shieldMesh = new THREE.Mesh(new THREE.SphereGeometry(1.05, 16, 16), new THREE.MeshBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.25, wireframe: true }));
+          shieldMesh.position.y = 1.45; shieldMesh.visible = false; root.add(shieldMesh);
+
+          scene.add(root);
+          return { root, bodyGroup, headGroup, armL, armR, legL, legR, outfitMat, shieldMesh, label };
+        }
+
+        function applyCamera() {
+          const w = Math.max(1, stageBox.clientWidth || window.innerWidth);
+          const h = Math.max(1, stageBox.clientHeight || window.innerHeight);
+          camera.aspect = w / h;
+          const isFps = camMode === 0 && state === "fight" && p1;
+          document.getElementById("crosshair").classList.toggle("show", Boolean(isFps));
+          fpsHands.visible = Boolean(isFps);
+          if (p1) p1.rig.headGroup.visible = !isFps;
+
+          if (isFps) {
+            const fx = Math.sin(lookYaw) * Math.cos(lookPitch);
+            const fy = Math.sin(lookPitch);
+            const fz = Math.cos(lookYaw) * Math.cos(lookPitch);
+            const eyeY = p1.cfg.isMain ? 2.52 : 2.34;
+            camera.position.set(p1.x + Math.sin(lookYaw) * 0.42, eyeY, p1.z + Math.cos(lookYaw) * 0.42);
+            camera.lookAt(camera.position.x + fx * 8, eyeY + fy * 8, camera.position.z + fz * 8);
+            fpsSkinMat.color.setHex(p1.cfg.skin);
+            const punchOffset = p1.atkTimer > 0 ? Math.sin((p1.atkTimer / 18) * Math.PI) * 0.34 : 0;
+            fpsHandR.position.z = -0.58 - punchOffset;
+            fpsHandL.position.set(p1.blocking ? -0.14 : -0.28, p1.blocking ? -0.06 : -0.24, p1.blocking ? -0.45 : -0.58);
+            fpsHandR.position.set(p1.blocking ?  0.14 :  0.28, p1.blocking ? -0.06 : -0.24, fpsHandR.position.z);
+          } else if (camMode === 3) { camera.position.set(0, 21, 0.01); camera.lookAt(0, 0.9, -0.3); }
+          else if (camMode === 2) { camera.position.set(0, 15.5, 22.5); camera.lookAt(0, 0.9, -0.3); }
+          else { camera.position.set(0, 10.5, 15.2); camera.lookAt(0, 0.9, -0.3); }
+          camera.updateProjectionMatrix();
+        }
+        function resize() {
+          const w = Math.max(1, stageBox.clientWidth || window.innerWidth);
+          const h = Math.max(1, stageBox.clientHeight || window.innerHeight);
+          renderer.setSize(w, h, false); applyCamera();
+        }
+        window.addEventListener("resize", () => { resize(); setTimeout(resize, 150); });
+
+        let state = "lobby", totalRounds = 5, currentRound = 1, wins = [0, 0];
+        let p1Idx = 0, p2Idx = 1, p1, p2, walkPhase = 0, crowdPulse = 0;
+        const input = { joyX: 0, joyY: 0, up: false, down: false, left: false, right: false, sprint: false, block: false };
+
+        function makeFighter(idx, x, z, isPlayer1) {
+          const cfg = ROSTER[idx], rig = createFighterRig(cfg, faceTextures[idx], customOutfit[idx], customHat[idx], isPlayer1);
+          rig.root.position.set(x, 0.15, z);
+          if (isPlayer1) rig.label.visible = false;
+          return { cfg, rig, x, z, vx: 0, vz: 0, hp: cfg.hp, maxHp: cfg.hp, yaw: x < 0 ? Math.PI / 2 : -Math.PI / 2, atkTimer: 0, atkType: null, cd: 0, hurtFlash: 0, downTimer: 0, blocking: false, radius: 0.62 };
+        }
+        function clearFighters() { if (p1) scene.remove(p1.rig.root); if (p2) scene.remove(p2.rig.root); p1 = p2 = null; }
+        function nameWithKing(cfg) { return cfg.isMain ? `${cfg.name} <span class="king-badge">KING</span>` : cfg.name; }
+
+        function syncLobby() {
+          const c1 = ROSTER[p1Idx], c2 = ROSTER[p2Idx];
+          document.getElementById("p1Name").innerHTML = nameWithKing(c1); document.getElementById("p2Name").innerHTML = nameWithKing(c2);
+          document.getElementById("p1Meta").textContent = `دم ${c1.hp} | ضرر x${c1.dmg}`; document.getElementById("p2Meta").textContent = `دم ${c2.hp} | ضرر x${c2.dmg}`;
+          document.getElementById("p1OutfitLabel").textContent = OUTFITS_10[customOutfit[p1Idx]].name; document.getElementById("p2OutfitLabel").textContent = OUTFITS_10[customOutfit[p2Idx]].name;
+          document.getElementById("p1HatLabel").textContent = c1.isMain ? "قبوع: تاج ملكي حصري" : `قبوع: ${HATS[customHat[p1Idx]]}`;
+          document.getElementById("p2HatLabel").textContent = c2.isMain ? "قبوع: تاج ملكي حصري" : `قبوع: ${HATS[customHat[p2Idx]]}`;
+          const i1 = document.getElementById("p1Img"), i2 = document.getElementById("p2Img");
+          i1.src = c1.src; i2.src = c2.src;
+          i1.className = `avatar${c1.isMain ? " gold" : ""}`; i2.className = `avatar enemy${c2.isMain ? " gold" : ""}`;
+          const onlineLock = connMode === "online";
+          document.getElementById("p2Slot").classList.toggle("locked-slot", onlineLock);
+          ["p2Prev", "p2Next", "p2OutfitPrev", "p2OutfitNext", "p2HatPrev", "p2HatNext"].forEach(id => { document.getElementById(id).disabled = onlineLock; });
+          document.getElementById("connOfflineBtn").classList.toggle("active", connMode === "offline");
+          document.getElementById("connOnlineBtn").classList.toggle("active", connMode === "online");
+          document.getElementById("offlineBar").classList.toggle("hidden", connMode !== "offline");
+          document.getElementById("onlineBar").classList.toggle("hidden", connMode !== "online");
+          document.getElementById("modeBotBtn").classList.toggle("active", offlineTarget === "bot");
+          document.getElementById("modeLocalBtn").classList.toggle("active", offlineTarget === "local");
+          document.getElementById("r5Btn").classList.toggle("active", totalRounds === 5);
+          document.getElementById("r10Btn").classList.toggle("active", totalRounds === 10);
+          document.getElementById("soundToggle").textContent = soundEnabled ? "🔊 الصوت: شغال" : "🔇 الصوت: مكتوم";
+        }
+
+        function pickNextFree(current, dir) {
+          let next = current;
+          for (let i = 0; i < ROSTER.length; i++) {
+            next = (next + dir + ROSTER.length) % ROSTER.length;
+            if (!(connMode === "online" && lockedByPeerIdx === next)) return next;
+          }
+          return current;
+        }
+        function broadcastMyPick() { if (connMode === "online" && roomCode) sendRoomMsg({ type: "pick", idx: p1Idx, outfit: customOutfit[p1Idx], hat: customHat[p1Idx] }); }
+
+        function updateHud() {
+          if (!p1 || !p2) return;
+          document.getElementById("p1NameHud").innerHTML = nameWithKing(p1.cfg);
+          document.getElementById("p2NameHud").innerHTML = nameWithKing(p2.cfg);
+          document.getElementById("p1HpText").textContent = Math.ceil(p1.hp);
+          document.getElementById("p2HpText").textContent = Math.ceil(p2.hp);
+          document.getElementById("p1Bar").style.width = `${(p1.hp / p1.maxHp) * 100}%`;
+          document.getElementById("p2Bar").style.width = `${(p2.hp / p2.maxHp) * 100}%`;
+          document.getElementById("roundHud").textContent = `جولة ${currentRound} / ${totalRounds}`;
+          document.getElementById("scoreHud").textContent = `${wins[0]} - ${wins[1]}`;
+        }
+
+        function startRound() {
+          clearFighters();
+          p1 = makeFighter(p1Idx, -2.2, 0, true); p2 = makeFighter(p2Idx, 2.2, 0, false);
+          lookYaw = Math.PI / 2; lookPitch = 0;
+          updateHud(); resize();
+          document.getElementById("lobby").classList.add("hidden"); document.getElementById("endOverlay").classList.add("hidden");
+          showBanner(`الجولة ${currentRound}!`); playSfx("bell"); state = "fight"; applyCamera();
+        }
+        function startMatch(fromRemote = false) {
+          if (connMode === "online" && !roomCode) { showBanner("أنشئ غرفة أو أدخل رمز 4 أرقام أولاً"); return; }
+          if (!fromRemote && connMode === "online") sendRoomMsg({ type: "start", totalRounds });
+          if (screen.orientation && screen.orientation.lock) screen.orientation.lock("landscape").catch(() => {});
+          currentRound = 1; wins = [0, 0]; startRound();
+        }
+        function attack(f, type) {
+          if (state !== "fight" || !f || f.cd > 0 || f.downTimer > 0 || f.blocking) return;
+          if (f === p1 && camMode === 0) f.yaw = lookYaw;
+          f.atkType = type; f.atkTimer = type === "punch" ? 18 : 24; f.cd = type === "punch" ? 42 : 56;
+          playSfx(type);
+        }
+
+        function stepFighter(f, ctrl, enemy) {
+          if (f.downTimer > 0) {
+            f.downTimer--; f.blocking = false; f.rig.shieldMesh.visible = false;
+            f.rig.bodyGroup.rotation.x = THREE.MathUtils.lerp(f.rig.bodyGroup.rotation.x, -Math.PI / 2.2, 0.16);
+            f.rig.bodyGroup.position.y = THREE.MathUtils.lerp(f.rig.bodyGroup.position.y, -0.65, 0.16);
+            f.rig.root.position.set(f.x, 0.15, f.z); return;
+          }
+          f.rig.bodyGroup.rotation.x = THREE.MathUtils.lerp(f.rig.bodyGroup.rotation.x, 0, 0.2);
+          f.rig.bodyGroup.position.y = THREE.MathUtils.lerp(f.rig.bodyGroup.position.y, 0, 0.2);
+          f.blocking = Boolean(ctrl.block && f.atkTimer === 0); f.rig.shieldMesh.visible = f.blocking;
+
+          let jx = ctrl.joyX || 0, jy = ctrl.joyY || 0;
+          if (!f.blocking) { if (ctrl.left) jx -= 1; if (ctrl.right) jx += 1; if (ctrl.up) jy -= 1; if (ctrl.down) jy += 1; }
+          else { jx = 0; jy = 0; }
+          const mag = Math.hypot(jx, jy), moving = mag > 0.08;
+          if (moving) {
+            const nx = jx / mag, nz = jy / mag, power = Math.min(1, mag);
+            const fwd = camMode === 0 && f === p1 ? lookYaw : 0;
+            const fwdX = Math.sin(fwd), fwdZ = Math.cos(fwd);
+            const rightX = -Math.cos(fwd), rightZ = Math.sin(fwd);
+            const worldX = camMode === 0 && f === p1 ? fwdX * (-nz) + rightX * nx : nx;
+            const worldZ = camMode === 0 && f === p1 ? fwdZ * (-nz) + rightZ * nx : nz;
+            const accel = (ctrl.sprint ? 0.044 : 0.026) * (f.cfg.isMain ? 1.04 : 1) * power;
+            f.vx += worldX * accel; f.vz += worldZ * accel;
+            const targetYaw = camMode === 0 && f === p1 ? lookYaw : Math.atan2(worldX, worldZ);
+            f.yaw += Math.atan2(Math.sin(targetYaw - f.yaw), Math.cos(targetYaw - f.yaw)) * 0.24;
+          }
+          f.vx *= 0.87; f.vz *= 0.87; f.x += f.vx; f.z += f.vz;
+          const limit = RING_HALF - f.radius - 0.15;
+          f.x = Math.max(-limit, Math.min(limit, f.x)); f.z = Math.max(-limit, Math.min(limit, f.z));
+
+          if (f.atkTimer > 0) {
+            if (f.atkTimer === (f.atkType === "punch" ? 13 : 18)) {
+              const fx = Math.sin(f.yaw), fz = Math.cos(f.yaw);
+              if (Math.hypot(enemy.x - (f.x + fx * 1.3), enemy.z - (f.z + fz * 1.3)) < enemy.radius + 1.05) {
+                const blocked = enemy.blocking;
+                const dmg = (blocked ? 0.2 : 1) * (f.atkType === "punch" ? 9 : 6) * f.cfg.dmg;
+                const knock = (f.atkType === "punch" ? 0.16 : 0.34) * (blocked ? 0.3 : 1);
+                enemy.hp = Math.max(0, enemy.hp - dmg); enemy.vx += fx * knock; enemy.vz += fz * knock;
+                enemy.hurtFlash = blocked ? 4 : 10; crowdPulse = blocked ? 0.4 : 1.0;
+                if (!blocked && (f.atkType === "push" || enemy.hp <= 0)) enemy.downTimer = enemy.hp <= 0 ? 50 : 24;
+                playSfx(blocked ? "block" : "hurt");
+              }
+            }
+            f.atkTimer--;
+          }
+          if (f.cd > 0) f.cd--;
+          if (f.hurtFlash > 0) { f.hurtFlash--; f.rig.outfitMat.emissive.setHex(0xef4444); f.rig.outfitMat.emissiveIntensity = 0.55; }
+          else f.rig.outfitMat.emissiveIntensity = 0;
+
+          const swing = moving ? Math.sin(walkPhase * (ctrl.sprint ? 0.9 : 0.55)) * 0.55 : 0;
+          f.rig.legL.rotation.x = swing; f.rig.legR.rotation.x = -swing;
+          if (f.blocking) { f.rig.armL.rotation.x = -1.5; f.rig.armR.rotation.x = -1.5; }
+          else { f.rig.armR.rotation.x = f.atkTimer > 0 ? -1.4 : swing * 0.45; f.rig.armL.rotation.x = f.atkTimer > 0 ? -0.6 : -swing * 0.45; }
+          f.rig.root.position.set(f.x, 0.15, f.z); f.rig.root.rotation.y = f.yaw;
+        }
+
+        function botInput(bot, target) {
+          const dx = target.x - bot.x, dz = target.z - bot.z, dist = Math.hypot(dx, dz) || 1;
+          const enemyAttacking = p1 && p1.atkTimer > 8 && dist < 2.5;
+          const ctrl = { joyX: dx / dist * 0.8, joyY: dz / dist * 0.8, sprint: dist > 4.0, block: enemyAttacking && Math.random() < 0.35 };
+          if (dist < 1.3) { ctrl.joyX = 0; ctrl.joyY = 0; }
+          if (!ctrl.block && dist < 2.0 && bot.cd === 0 && Math.random() < 0.055) { bot.yaw = Math.atan2(dx, dz); attack(bot, Math.random() < 0.65 ? "punch" : "push"); }
+          return ctrl;
+        }
+
+        function handleRoundEnd() {
+          state = "round_end"; playSfx("bell"); fpsHands.visible = false; document.getElementById("crosshair").classList.remove("show");
+          let p1Won = false, draw = false, winnerName = "";
+          if (p1.hp <= 0 && p2.hp <= 0) { draw = true; wins[0] += 0.5; wins[1] += 0.5; }
+          else if (p2.hp <= 0) { p1Won = true; winnerName = p1.cfg.name; wins[0] += 1; }
+          else { winnerName = p2.cfg.name; wins[1] += 1; }
+          updateHud();
+          const needed = Math.ceil(totalRounds / 2), seriesDone = wins[0] >= needed || wins[1] >= needed || currentRound >= totalRounds;
+          showRoundResult(draw ? "تعادل" : p1Won ? "فزت" : "خسرت", draw ? `الجولة ${currentRound}` : `انتصار ${winnerName}`, draw ? "" : p1Won ? "win" : "lose", () => {
+            if (seriesDone) {
+              state = "end";
+              document.getElementById("endTitle").textContent = wins[0] > wins[1] ? `انتصار ${p1.cfg.name}` : wins[1] > wins[0] ? `انتصار ${p2.cfg.name}` : "تعادل في السلسلة";
+              document.getElementById("endSub").textContent = `النتيجة النهائية: ${wins[0]} - ${wins[1]} (من ${totalRounds} جولات)`;
+              document.getElementById("endOverlay").classList.remove("hidden");
+            } else { currentRound++; startRound(); }
+          });
+        }
+
+        function animate() {
+          walkPhase += 0.14; crowdPulse *= 0.94;
+          crowdGroup.children.forEach(g => { g.position.y = g.userData.baseY + Math.abs(Math.sin(walkPhase * 0.4 + g.userData.phase)) * (0.16 + crowdPulse * 0.35); });
+          if (state === "fight" && p1 && p2) {
+            stepFighter(p1, input, p2);
+            if (connMode === "online" && peerConnected) {
+              sendRoomMsg({ type: "state", state: { x: p1.x, z: p1.z, yaw: p1.yaw, hp: p1.hp, blocking: p1.blocking, atkTimer: p1.atkTimer } });
+              if (remoteState) {
+                p2.x = remoteState.x; p2.z = remoteState.z; p2.yaw = remoteState.yaw;
+                p2.hp = remoteState.hp; p2.blocking = remoteState.blocking;
+                p2.rig.shieldMesh.visible = p2.blocking;
+                p2.rig.root.position.set(p2.x, 0.15, p2.z); p2.rig.root.rotation.y = p2.yaw;
+              }
+            } else if (offlineTarget === "bot") stepFighter(p2, botInput(p2, p1), p1);
+            else { p2.rig.root.position.set(p2.x, 0.15, p2.z); p2.rig.root.rotation.y = p2.yaw; }
+            const dx = p2.x - p1.x, dz = p2.z - p1.z, dist = Math.hypot(dx, dz) || 0.001, minD = p1.radius + p2.radius;
+            if (dist < minD) { const push = (minD - dist) * 0.5, nx = dx / dist, nz = dz / dist; p1.x -= nx * push; p1.z -= nz * push; p2.x += nx * push; p2.z += nz * push; }
+            updateHud();
+            if (camMode === 0) applyCamera();
+            if ((p1.hp <= 0 && p1.downTimer <= 2) || (p2.hp <= 0 && p2.downTimer <= 2)) handleRoundEnd();
+          }
+          renderer.render(scene, camera); requestAnimationFrame(animate);
+        }
+
+        let lookId = null, lastLX = 0, lastLY = 0;
+        stageBox.addEventListener("pointerdown", e => {
+          if (state !== "fight" || camMode !== 0) return;
+          if (e.target.closest("#joyBase, .pad-right, .overlay")) return;
+          lookId = e.pointerId; lastLX = e.clientX; lastLY = e.clientY;
+        });
+        stageBox.addEventListener("pointermove", e => {
+          if (e.pointerId !== lookId) return;
+          const dx = e.clientX - lastLX, dy = e.clientY - lastLY;
+          lastLX = e.clientX; lastLY = e.clientY;
+          lookYaw -= dx * 0.0065;
+          lookPitch = Math.max(-0.65, Math.min(0.65, lookPitch - dy * 0.005));
+          applyCamera();
+        });
+        const endLook = e => { if (e && e.pointerId === lookId) lookId = null; };
+        stageBox.addEventListener("pointerup", endLook); stageBox.addEventListener("pointercancel", endLook);
+
+        const joyBase = document.getElementById("joyBase"), joyKnob = document.getElementById("joyKnob");
+        let joyActiveId = null;
+        const updateJoy = e => {
+          const rect = joyBase.getBoundingClientRect(), cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2, maxR = rect.width * 0.36;
+          let dx = e.clientX - cx, dy = e.clientY - cy, dist = Math.hypot(dx, dy);
+          if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; }
+          joyKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+          input.joyX = dx / maxR; input.joyY = dy / maxR;
+        };
+        joyBase.addEventListener("pointerdown", e => { e.preventDefault(); joyActiveId = e.pointerId; joyBase.setPointerCapture(e.pointerId); updateJoy(e); });
+        joyBase.addEventListener("pointermove", e => { if (e.pointerId === joyActiveId) updateJoy(e); });
+        const resetJoy = e => { if (e && e.pointerId !== joyActiveId) return; joyActiveId = null; input.joyX = 0; input.joyY = 0; joyKnob.style.transform = "translate(-50%, -50%)"; };
+        joyBase.addEventListener("pointerup", resetJoy); joyBase.addEventListener("pointercancel", resetJoy);
+
+        document.getElementById("connOfflineBtn").onclick = () => { connMode = "offline"; lockedByPeerIdx = null; syncLobby(); };
+        document.getElementById("connOnlineBtn").onclick = () => { connMode = "online"; if (p2Idx === p1Idx) p2Idx = (p1Idx + 1) % ROSTER.length; syncLobby(); };
+        document.getElementById("modeBotBtn").onclick = () => { offlineTarget = "bot"; syncLobby(); };
+        document.getElementById("modeLocalBtn").onclick = () => { offlineTarget = "local"; syncLobby(); };
+        document.getElementById("createRoomBtn").onclick = () => { const code = String(Math.floor(1000 + Math.random() * 9000)); document.getElementById("roomCodeInput").value = code; connectRoomChannel(code, true); };
+        document.getElementById("joinRoomBtn").onclick = () => { const code = (document.getElementById("roomCodeInput").value || "").replace(/\D/g, "").slice(0, 4); if (code.length !== 4) { setRoomStatus("الرمز لازم يكون 4 أرقام"); return; } connectRoomChannel(code, false); };
+
+        document.getElementById("soundToggle").onclick = () => { soundEnabled = !soundEnabled; syncLobby(); };
+        document.getElementById("resetStyleBtn").onclick = () => { ROSTER.forEach((r, i) => { customOutfit[i] = r.outfitIdx; customHat[i] = r.hatIdx; }); broadcastMyPick(); syncLobby(); showBanner("تمت إعادة اللبس الأصلي"); };
+        document.getElementById("camBtn").onclick = () => { camMode = (camMode + 1) % 4; applyCamera(); showBanner(["منظور أول حر", "قريب واضح", "أوسع", "علوي"][camMode]); };
+
+        document.getElementById("p1Prev").onclick = () => { p1Idx = pickNextFree(p1Idx, -1); broadcastMyPick(); syncLobby(); };
+        document.getElementById("p1Next").onclick = () => { p1Idx = pickNextFree(p1Idx, 1); broadcastMyPick(); syncLobby(); };
+        document.getElementById("p2Prev").onclick = () => { if (connMode === "online") return; p2Idx = (p2Idx - 1 + ROSTER.length) % ROSTER.length; syncLobby(); };
+        document.getElementById("p2Next").onclick = () => { if (connMode === "online") return; p2Idx = (p2Idx + 1) % ROSTER.length; syncLobby(); };
+        document.getElementById("p1OutfitPrev").onclick = () => { customOutfit[p1Idx] = (customOutfit[p1Idx] - 1 + OUTFITS_10.length) % OUTFITS_10.length; broadcastMyPick(); syncLobby(); };
+        document.getElementById("p1OutfitNext").onclick = () => { customOutfit[p1Idx] = (customOutfit[p1Idx] + 1) % OUTFITS_10.length; broadcastMyPick(); syncLobby(); };
+        document.getElementById("p2OutfitPrev").onclick = () => { if (connMode === "online") return; customOutfit[p2Idx] = (customOutfit[p2Idx] - 1 + OUTFITS_10.length) % OUTFITS_10.length; syncLobby(); };
+        document.getElementById("p2OutfitNext").onclick = () => { if (connMode === "online") return; customOutfit[p2Idx] = (customOutfit[p2Idx] + 1) % OUTFITS_10.length; syncLobby(); };
+        document.getElementById("p1HatPrev").onclick = () => { customHat[p1Idx] = (customHat[p1Idx] - 1 + HATS.length) % HATS.length; broadcastMyPick(); syncLobby(); };
+        document.getElementById("p1HatNext").onclick = () => { customHat[p1Idx] = (customHat[p1Idx] + 1) % HATS.length; broadcastMyPick(); syncLobby(); };
+        document.getElementById("p2HatPrev").onclick = () => { if (connMode === "online") return; customHat[p2Idx] = (customHat[p2Idx] - 1 + HATS.length) % HATS.length; syncLobby(); };
+        document.getElementById("p2HatNext").onclick = () => { if (connMode === "online") return; customHat[p2Idx] = (customHat[p2Idx] + 1) % HATS.length; syncLobby(); };
+
+        document.getElementById("r5Btn").onclick = () => { totalRounds = 5; syncLobby(); };
+        document.getElementById("r10Btn").onclick = () => { totalRounds = 10; syncLobby(); };
+        document.getElementById("startBtn").onclick = () => startMatch(false);
+        document.getElementById("rematchBtn").onclick = () => startMatch(false);
+        document.getElementById("toLobbyBtn").onclick = () => { clearTimeout(showRoundResult._t); document.getElementById("roundBanner").classList.add("hidden"); fpsHands.visible = false; document.getElementById("crosshair").classList.remove("show"); state = "lobby"; clearFighters(); document.getElementById("endOverlay").classList.add("hidden"); document.getElementById("lobby").classList.remove("hidden"); syncLobby(); };
+
+        const holdBtn = (id, key) => {
+          const el = document.getElementById(id), set = v => e => { e.preventDefault(); input[key] = v; };
+          el.addEventListener("pointerdown", set(true)); el.addEventListener("pointerup", set(false));
+          el.addEventListener("pointerleave", set(false)); el.addEventListener("pointercancel", set(false));
+        };
+        holdBtn("sprintBtn", "sprint"); holdBtn("blockBtn", "block");
+        document.getElementById("punchBtn").addEventListener("pointerdown", e => { e.preventDefault(); attack(p1, "punch"); });
+        document.getElementById("pushBtn").addEventListener("pointerdown", e => { e.preventDefault(); attack(p1, "push"); });
+
+        window.addEventListener("keydown", e => {
+          if (e.code === "ArrowUp" || e.code === "KeyW") input.up = true;
+          if (e.code === "ArrowDown" || e.code === "KeyS") input.down = true;
+          if (e.code === "ArrowLeft" || e.code === "KeyA") input.left = true;
+          if (e.code === "ArrowRight" || e.code === "KeyD") input.right = true;
+          if (e.code === "ShiftLeft" || e.code === "ShiftRight") input.sprint = true;
+          if (e.code === "KeyL") input.block = true;
+          if (e.code === "Space" || e.code === "KeyJ") attack(p1, "punch");
+          if (e.code === "KeyK") attack(p1, "push");
+        });
+        window.addEventListener("keyup", e => {
+          if (e.code === "ArrowUp" || e.code === "KeyW") input.up = false;
+          if (e.code === "ArrowDown" || e.code === "KeyS") input.down = false;
+          if (e.code === "ArrowLeft" || e.code === "KeyA") input.left = false;
+          if (e.code === "ArrowRight" || e.code === "KeyD") input.right = false;
+          if (e.code === "ShiftLeft" || e.code === "ShiftRight") input.sprint = false;
+          if (e.code === "KeyL") input.block = false;
+        });
+
+        syncLobby(); resize(); animate();
+      } catch (e) { showErr("خطأ أثناء التشغيل: " + (e && e.message ? e.message : e)); }
+    }
+  </script>
+</body>
+</html>
