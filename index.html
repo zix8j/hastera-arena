@@ -859,14 +859,23 @@
           f.rig.root.position.set(f.x, 0.15, f.z); f.rig.root.rotation.y = f.yaw;
         }
 
-        function botInput(bot, target) {
+         function botInput(bot, target) {
           const dx = target.x - bot.x, dz = target.z - bot.z, dist = Math.hypot(dx, dz) || 1;
-          const enemyAttacking = p1 && p1.atkTimer > 8 && dist < 2.5;
-          const ctrl = { joyX: dx / dist * 0.8, joyY: dz / dist * 0.8, sprint: dist > 4.0, block: enemyAttacking && Math.random() < 0.35 };
-          if (dist < 1.3) { ctrl.joyX = 0; ctrl.joyY = 0; }
-          if (!ctrl.block && dist < 2.0 && bot.cd === 0 && Math.random() < 0.055) { bot.yaw = Math.atan2(dx, dz); attack(bot, Math.random() < 0.65 ? "punch" : "push"); }
+          const enemyAttacking = p1 && p1.atkTimer > 10 && dist < 2.1;
+          const ctrl = {
+            joyX: (dx / dist) * 0.68,
+            joyY: (dz / dist) * 0.68,
+            sprint: dist > 5.2,
+            block: enemyAttacking && Math.random() < 0.18
+          };
+          if (dist < 1.55) { ctrl.joyX = 0; ctrl.joyY = 0; }
+          if (!ctrl.block && dist < 1.9 && bot.cd === 0 && Math.random() < 0.028) {
+            bot.yaw = Math.atan2(dx, dz);
+            attack(bot, Math.random() < 0.72 ? "punch" : "push");
+          }
           return ctrl;
         }
+        
 
         function handleRoundEnd() {
           state = "round_end"; playSfx("bell"); fpsHands.visible = false; document.getElementById("crosshair").classList.remove("show");
