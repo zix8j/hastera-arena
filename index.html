@@ -858,23 +858,23 @@
           else { f.rig.armR.rotation.x = f.atkTimer > 0 ? -1.4 : swing * 0.45; f.rig.armL.rotation.x = f.atkTimer > 0 ? -0.6 : -swing * 0.45; }
           f.rig.root.position.set(f.x, 0.15, f.z); f.rig.root.rotation.y = f.yaw;
         }
-
-         function botInput(bot, target) {
+        function botInput(bot, target) {
           const dx = target.x - bot.x, dz = target.z - bot.z, dist = Math.hypot(dx, dz) || 1;
-          const enemyAttacking = p1 && p1.atkTimer > 10 && dist < 2.1;
+          const enemyAttacking = p1 && p1.atkTimer > 12 && dist < 1.9;
           const ctrl = {
-            joyX: (dx / dist) * 0.68,
-            joyY: (dz / dist) * 0.68,
-            sprint: dist > 5.2,
-            block: enemyAttacking && Math.random() < 0.18
+            joyX: (dx / dist) * 0.35,
+            joyY: (dz / dist) * 0.35,
+            sprint: false,
+            block: enemyAttacking && Math.random() < 0.1
           };
-          if (dist < 1.55) { ctrl.joyX = 0; ctrl.joyY = 0; }
-          if (!ctrl.block && dist < 1.9 && bot.cd === 0 && Math.random() < 0.028) {
+          if (dist < 1.8) { ctrl.joyX = 0; ctrl.joyY = 0; }
+          if (!ctrl.block && dist < 1.8 && bot.cd === 0 && Math.random() < 0.015) {
             bot.yaw = Math.atan2(dx, dz);
-            attack(bot, Math.random() < 0.72 ? "punch" : "push");
+            attack(bot, Math.random() < 0.75 ? "punch" : "push");
           }
           return ctrl;
         }
+       
         
 
         function handleRoundEnd() {
