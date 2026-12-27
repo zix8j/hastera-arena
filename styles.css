@@ -1,0 +1,84 @@
+/* styles.css — إعدادات السطوع، سحب الأزرار، وقائمة الإعدادات */
+:root {
+  --arena-brightness: 1;
+}
+
+#brightnessOverlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9998;
+  background: rgba(0, 0, 0, 0);
+  transition: background 0.12s ease;
+}
+
+.settings-btn {
+  background: #1f2937;
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 9px;
+  padding: 6px 10px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.settings-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(6px);
+  padding: 16px;
+}
+
+.settings-modal.open {
+  display: flex;
+}
+
+.settings-card {
+  width: min(420px, 100%);
+  background: #0f172a;
+  color: #f8fafc;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 16px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.layout-edit-mode .draggable-ctrl {
+  outline: 2px dashed #facc15;
+  outline-offset: 3px;
+  touch-action: none;
+  cursor: grab;
+}
+
+.layout-edit-banner {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10000;
+  display: none;
+  gap: 8px;
+  background: rgba(15, 23, 42, 0.94);
+  border: 1px solid #facc15;
+  border-radius: 12px;
+  padding: 8px 12px;
+}
+
+.layout-edit-mode .layout-edit-banner {
+  display: flex;
+  align-items: center;
+}
